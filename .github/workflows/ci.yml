@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: Demo smoke test
+        run: |
+          DEMO=1 PORT=8090 node src/server.js &
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8090/healthz > /tmp/health.json; then break; fi
+            sleep 0.25
+          done
+          cat /tmp/health.json
+          curl -fsS http://127.0.0.1:8090/api/state | node -e "
+            let raw = '';
+            process.stdin.on('data', (chunk) => { raw += chunk; });
+            process.stdin.on('end', () => {
+              const state = JSON.parse(raw);
+              if (state.devices.length !== 3) throw new Error('expected 3 demo devices');
+              console.log('demo state ok:', state.devices.length, 'devices');
+            });
+          "
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t ponlink:ci .

@@ -1,0 +1,18 @@
+services:
+  ponlink:
+    build: .
+    image: ponlink:0.1
+    ports:
+      - "8080:8080"
+    environment:
+      DEMO: "0"
+      HISTORY_POINTS: "120"
+      SNMP_TIMEOUT_MS: "2500"
+      PONLINK_USER: "admin"
+      PONLINK_PASSWORD: "${PONLINK_PASSWORD:-}"
+    volumes:
+      - ponlink-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  ponlink-data:

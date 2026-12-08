@@ -1,0 +1,44 @@
+{
+  "name": "ponlink",
+  "version": "0.1.0",
+  "description": "Мини-мониторинг линков и аплинков PON-сети: IP + SNMP → живой трафик, графики и карта.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "demo": "cross-env DEMO=1 node src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "pon",
+    "gpon",
+    "snmp",
+    "monitoring",
+    "network",
+    "uplink",
+    "zabbix",
+    "glaber",
+    "isp"
+  ],
+  "author": "Danila (https://github.com/usangg)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/usangg/ponlink.git"
+  },
+  "homepage": "https://github.com/usangg/ponlink#readme",
+  "bugs": {
+    "url": "https://github.com/usangg/ponlink/issues"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "net-snmp": "^3.20.0"
+  },
+  "devDependencies": {
+    "cross-env": "^7.0.3"
+  }
+}

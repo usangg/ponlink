@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ponlink — мониторинг линков и аплинков PON</title>
+<meta name="description" content="Мини-мониторинг линков и аплинков PON-сети: вводишь IP и SNMP-community — получаешь живой трафик, загрузку и карту сети.">
+<meta name="theme-color" content="#05070a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%2305070a'/%3E%3Cpath d='M26 50h22m0 0h22M48 50V28m0 22v22' stroke='%236ef2c0' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='50' r='7' fill='%237aa2ff'/%3E%3Ccircle cx='74' cy='50' r='7' fill='%236ef2c0'/%3E%3Ccircle cx='48' cy='28' r='6' fill='%236ef2c0'/%3E%3Ccircle cx='48' cy='72' r='6' fill='%237aa2ff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="/" aria-label="ponlink — на главную">
+    <span class="brand-logo" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M8 16h16M16 8v16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="8" cy="16" r="3.2" fill="currentColor"/>
+        <circle cx="24" cy="16" r="3.2" fill="#7aa2ff"/>
+        <circle cx="16" cy="8" r="3" fill="currentColor"/>
+        <circle cx="16" cy="24" r="3" fill="#7aa2ff"/>
+      </svg>
+    </span>
+    <span class="brand-name">ponlink</span>
+    <span class="brand-tag">v0.1</span>
+  </a>
+  <div class="topbar-actions">
+    <span class="pill" id="modePill">SNMP v2c</span>
+    <span class="pill live" id="livePill"><i></i><span id="liveText">live</span></span>
+    <span class="updated" id="updatedAt">подключение…</span>
+    <button class="icon-btn" id="refreshBtn" type="button" title="Обновить сейчас" aria-label="Обновить сейчас">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <button class="btn primary" id="addBtn" type="button">
+      <span class="plus" aria-hidden="true">+</span> устройство
+    </button>
+  </div>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow"><i aria-hidden="true"></i>PON · UPLINK · TRAFFIC</p>
+      <h1>Линки и аплинки<br><span>под контролем.</span></h1>
+      <p class="lead">
+        Вводишь IP и SNMP-community — ponlink рисует линк, считает трафик
+        и показывает, где сети становится тесно.
+      </p>
+    </div>
+    <div class="kpis" id="kpis" aria-live="polite"></div>
+  </section>
+
+  <section class="panel map-panel">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">01 / карта</p>
+        <h2>Топология линков</h2>
+      </div>
+      <div class="legend" aria-label="Легенда">
+        <span><i class="dot mint"></i>up</span>
+        <span><i class="dot red"></i>down</span>
+        <span><i class="dot gray"></i>нет данных</span>
+      </div>
+    </div>
+    <div class="map-wrap">
+      <svg id="map" viewBox="0 0 920 300" role="img" aria-label="Карта устройств и линков"></svg>
+    </div>
+  </section>
+
+  <section class="links-section">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">02 / линки</p>
+        <h2>Интерфейсы</h2>
+      </div>
+      <div class="links-meta">
+        <span class="muted" id="linksSummary"></span>
+        <span class="hint">опрос каждые <span id="pollHint">10</span> с</span>
+      </div>
+    </div>
+    <div id="cards" class="cards"></div>
+    <div id="empty" class="empty" hidden>
+      <div class="empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none">
+          <rect x="6" y="26" width="16" height="12" rx="3" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="42" y="10" width="16" height="12" rx="3" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="42" y="42" width="16" height="12" rx="3" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M22 32h10m0 0V16h10M32 32v16h10" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 4"/>
+        </svg>
+      </div>
+      <h3>Пока ни одного линка</h3>
+      <p>Добавь устройство по IP, укажи SNMP-community и выбери интерфейсы — аплинки, PON-порты или LAG.</p>
+      <button class="btn primary" id="emptyAddBtn" type="button">Добавить устройство</button>
+    </div>
+  </section>
+
+  <section class="note">
+    <p class="eyebrow">как это работает</p>
+    <p>
+      ponlink опрашивает <code>IF-MIB</code> по SNMP v1/v2c, считает биты в секунду
+      по 64-битным счётчикам (или 32-битным, если других нет) и держит историю в памяти.
+      Community хранится в <code>data/devices.json</code> — выдавай устройству только read-only доступ.
+    </p>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>ponlink · <span id="footMode">SNMP v2c</span></span>
+  <span class="footer-dim">read-only · без телеметрии наружу</span>
+  <a href="https://github.com/" target="_blank" rel="noopener noreferrer" id="repoLink">github ↗</a>
+</footer>
+
+<dialog id="addDialog" class="dialog" aria-labelledby="dialogTitle">
+  <form id="addForm" method="dialog" novalidate>
+    <header class="dialog-head">
+      <div>
+        <p class="eyebrow">подключение</p>
+        <h2 id="dialogTitle">Новое устройство</h2>
+      </div>
+      <button type="button" class="icon-btn" id="closeDialog" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </header>
+
+    <div class="form-grid">
+      <label class="field">
+        <span>Имя</span>
+        <input name="name" maxlength="64" placeholder="OLT-01 · Север" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>IP / host <b>*</b></span>
+        <input name="host" required maxlength="253" placeholder="10.10.0.11" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="field">
+        <span>SNMP community <b>*</b></span>
+        <input name="community" required maxlength="128" value="public" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="field">
+        <span>Порт</span>
+        <input name="port" type="number" value="161" min="1" max="65535" inputmode="numeric">
+      </label>
+      <label class="field">
+        <span>Версия</span>
+        <select name="version">
+          <option value="2c">SNMP v2c</option>
+          <option value="1">SNMP v1</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Опрос, сек</span>
+        <input name="interval" type="number" value="10" min="5" max="300" inputmode="numeric">
+      </label>
+    </div>
+
+    <div class="probe-row">
+      <button type="button" class="btn" id="probeBtn">
+        <span class="probe-spark" aria-hidden="true"></span>
+        Проверить и выбрать интерфейсы
+      </button>
+      <span class="probe-status" id="probeStatus"></span>
+    </div>
+
+    <div class="iface-box" id="ifaceBox" hidden>
+      <div class="iface-head">
+        <span aria-hidden="true"></span>
+        <span>Интерфейс</span>
+        <span>Скорость</span>
+        <span>Статус</span>
+      </div>
+      <div class="iface-list" id="ifaceList"></div>
+      <div class="iface-foot">
+        <span class="muted" id="ifaceCount">выбрано 0</span>
+        <button type="button" class="link-btn" id="selectRecommended">выбрать рекомендованные</button>
+        <button type="button" class="link-btn" id="clearSelection">снять все</button>
+      </div>
+    </div>
+
+    <footer class="dialog-foot">
+      <button type="button" class="btn ghost" id="cancelBtn">Отмена</button>
+      <button type="submit" class="btn primary" id="saveBtn" disabled>Добавить</button>
+    </footer>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
